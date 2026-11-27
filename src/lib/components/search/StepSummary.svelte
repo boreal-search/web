@@ -12,7 +12,6 @@
 		answerCheck,
 		answerBlocks,
 		answerCheckLabel,
-		resultAnchorId,
 		type AnswerBlock,
 		type AnswerInline,
 		type AnswerRun,
@@ -21,6 +20,7 @@
 	import { checkFlag } from '#lib/search-view.js';
 	import { searchedLine } from '#lib/step-view.js';
 	import type { TrailStep } from '#lib/trail.js';
+	import CitationMarker from './CitationMarker.svelte';
 
 	let {
 		step,
@@ -45,17 +45,8 @@
 	/** The label's suffix when the check ran (kept as a value: markup trims its leading space). */
 	const CHECKED = ' · each sentence checked';
 	const UNSUPPORTED = "Unsupported: the cited page doesn't support this sentence";
-	const STATUS_WORD = {
-		verified: 'verified',
-		unsupported: 'unsupported',
-		not_checked: 'not checked'
-	};
-
 	/** A part heading's number, kept as a value: markup would trim its trailing space. */
 	const numbered = (n: number | null) => (n === null ? '' : `${n}. `);
-	const markLabel = (m: Mark) =>
-		`Result ${m.ref}, page ${step.results[m.ref - 1]?.page_number}, ${STATUS_WORD[m.status]}` +
-		(m.boxes.length > 0 ? ', cited text outlined' : '');
 </script>
 
 <div class={['summary', dim && 'dim']}>
@@ -132,26 +123,14 @@
 {#snippet run(r: AnswerRun)}<span
 		class={['sentence', r.status]}
 		title={r.status === 'unsupported' ? UNSUPPORTED : undefined}
-		>{#each r.segments as seg, j (j)}{#if seg.kind === 'cite'}{@const one =
-					seg.marks.length === 1}<span class="cite"
-					>{#if !one}[{/if}{#each seg.marks as m, k (m.ref)}{#if k > 0},
-						{/if}<a
-							href="#{resultAnchorId(m.ref)}"
-							data-status={m.status}
-							class={{ on: active === m }}
-							aria-label={markLabel(m)}
-							onfocus={() => {
-								focused = r.sentence;
-								onchoose(m, null);
-							}}
-							onblur={() => (focused = null)}
-							onclick={(e) => {
-								// The page shows the result (and may open an overlay); no hash entry in history.
-								e.preventDefault();
-								onchoose(m, e.currentTarget);
-							}}>{one ? `[${m.ref}]` : m.ref}</a
-						>{/each}{#if !one}]{/if}</span
-				>{:else}{seg.text}{/if}{/each}{#if r.last && r.status === 'unsupported'}<span
+		>{#each r.segments as seg, j (j)}{#if seg.kind === 'cite'}<CitationMarker
+					marks={seg.marks}
+					results={step.results}
+					{active}
+					{onchoose}
+					onfocus={() => (focused = r.sentence)}
+					onblur={() => (focused = null)}
+				/>{:else}{seg.text}{/if}{/each}{#if r.last && r.status === 'unsupported'}<span
 				class={['why', r.sentence !== null && focused === r.sentence && 'shown']}
 				>({UNSUPPORTED})</span
 			>{/if}</span
@@ -273,26 +252,6 @@
 		margin-left: 0.375rem;
 		font: 400 0.8125rem/1.5 var(--font-mono);
 		color: var(--color-unsupported);
-	}
-	.cite {
-		font: 500 0.8125rem/1 var(--font-mono);
-		font-variant-numeric: tabular-nums;
-		padding: 0 0.1em;
-		white-space: nowrap;
-		color: var(--color-muted);
-	}
-	/* Each marker by its own citation: green only where the check confirmed it. */
-	.cite a {
-		color: var(--color-muted);
-	}
-	.cite a[data-status='verified'] {
-		color: var(--color-verified);
-	}
-	.cite a[data-status='unsupported'] {
-		color: var(--color-unsupported);
-	}
-	.cite a.on {
-		background: var(--color-highlight);
 	}
 	.dim .text,
 	.dim .eyebrow {
