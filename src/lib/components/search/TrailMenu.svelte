@@ -10,6 +10,7 @@
 		trailFileName,
 		trailJson,
 		trailMarkdown,
+		trailNotices,
 		type TrailExportMeta
 	} from '#lib/trail-export.js';
 	import type { TrailStep } from '#lib/trail.js';
@@ -23,6 +24,7 @@
 		email,
 		context,
 		notice = null,
+		notices,
 		onrename
 	}: {
 		title: string;
@@ -34,6 +36,8 @@
 		context: string;
 		/** The last trail action's outcome (shown in the Share modal too). */
 		notice?: string | null;
+		/** Data source id → its notice: the export closes with its sources'. */
+		notices: ReadonlyMap<string, string>;
 		onrename: () => void;
 	} = $props();
 
@@ -85,7 +89,8 @@
 			exported_at: new Date().toISOString(),
 			email,
 			context,
-			origin: location.origin
+			origin: location.origin,
+			notices: trailNotices(steps, notices)
 		};
 		const body = kind === 'md' ? trailMarkdown(meta, steps) : trailJson(meta, steps);
 		const type = kind === 'md' ? 'text/markdown' : 'application/json';

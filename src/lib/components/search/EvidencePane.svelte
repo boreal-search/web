@@ -6,6 +6,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import SourceNotice from '#lib/components/SourceNotice.svelte';
 	import type { TrailStep } from '#lib/trail.js';
 	import { pdfHref, type Evidence } from './evidence.svelte.js';
 	import EvidenceHead from './EvidenceHead.svelte';
@@ -18,6 +19,7 @@
 		ev,
 		sourceNames,
 		permanentLinks,
+		notices,
 		close
 	}: {
 		/** The selected step, or null when there is none. */
@@ -26,6 +28,8 @@
 		/** Data source names the user can search now, by id. */
 		sourceNames: ReadonlyMap<string, string>;
 		permanentLinks: boolean;
+		/** Data source id → its notice: shown with the page viewed. */
+		notices: ReadonlyMap<string, string>;
 		close: EvidenceClose;
 	} = $props();
 
@@ -36,6 +40,8 @@
 	onMount(() => {
 		interactive = true;
 	});
+
+	let shownNotice = $derived(ev.shown && notices.get(ev.shown.data_source_id));
 
 	let section = $state<HTMLElement>();
 	/** The results keys work only while these pages are what's shown: not under an open modal
@@ -84,6 +90,7 @@
 							scopeName={step.scope.data_source_names[r.data_source_id] ?? r.data_source_id}
 							{permanentLinks}
 							{interactive}
+							notice={notices.get(r.data_source_id)}
 						/>
 					{/each}
 				</ol>
@@ -122,8 +129,15 @@
 							<a class="loc" href={pdfHref(shown)} target="_blank" rel="external noopener"
 								>PDF p.{shown.page_number} ↗</a
 							>
+							{#if shownNotice}
+								<div class="ds-notice in-caption"><SourceNotice text={shownNotice} /></div>
+							{/if}
 						</figcaption>
 					</figure>
+					<!-- Medium panes pin the figure: its notice sits below it instead, scrolling away. -->
+					{#if shownNotice}
+						<div class="ds-notice below"><SourceNotice text={shownNotice} /></div>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -203,6 +217,22 @@
 			align-items: baseline;
 			gap: 0 1rem;
 		}
+		.ds-notice {
+			flex-basis: 100%;
+			margin-top: 0.25rem;
+		}
+		.in-caption {
+			display: none;
+		}
+		.below {
+			order: -1;
+			margin: 0;
+			padding: 0.5rem 0 0.75rem;
+			border-bottom: 1px solid var(--color-rule);
+		}
+		.layout:has(.below) .viewer {
+			border-bottom: 0;
+		}
 		/* A control shaped like the locators beside it. */
 		.zoom {
 			min-height: 0;
@@ -223,6 +253,12 @@
 		.viewer {
 			order: 0;
 			border-bottom: 0;
+		}
+		.in-caption {
+			display: block;
+		}
+		.below {
+			display: none;
 		}
 		.viewer :global(img) {
 			max-height: calc(100dvh - var(--head, 4rem) - 3rem);

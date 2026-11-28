@@ -3,6 +3,7 @@
 // only, never the engine. Pure and deterministic: times are UTC (format.ts).
 import { answerCheck, answerCheckLabel, outsidePage } from './answer.js';
 import { count, day, plural, stamp } from './format.js';
+import { distinctNotices } from './notice.js';
 import { seconds } from './search-view.js';
 import { scopeLabel, stepNumber, storedStep, type StepResult, type TrailStep } from './trail.js';
 
@@ -16,7 +17,19 @@ export interface TrailExportMeta {
 	context: string;
 	/** Makes the permanent PDF links absolute, e.g. "https://boreal.example". */
 	origin: string;
+	/** The notices of the sources the trail's pages come from (`trailNotices`). */
+	notices: string[];
 }
+
+/** Each distinct notice of the data sources in the trail's results, once. */
+export const trailNotices = (
+	steps: readonly TrailStep[],
+	notices: ReadonlyMap<string, string>
+): string[] =>
+	distinctNotices(
+		steps.flatMap((s) => s.results.map((r) => r.data_source_id)),
+		notices
+	);
 
 const STATUS_LABEL = {
 	verified: 'Verified',
@@ -164,7 +177,15 @@ export function trailMarkdown(meta: TrailExportMeta, steps: readonly TrailStep[]
 	const body = [...steps]
 		.sort((a, b) => a.n - b.n)
 		.map((s) => stepLines(s, meta.origin).join('\n'));
-	return `${[head.join('\n'), ...body].join('\n\n')}\n`;
+	const notices = meta.notices.map((n) =>
+		n
+			.split('\n')
+			.filter((l) => l.trim())
+			.map((l) => INDENT + l.trim())
+			.join('\n')
+	);
+	const tail = notices.length > 0 ? [`Source notices\n${notices.join('\n\n')}`] : [];
+	return `${[head.join('\n'), ...body, ...tail].join('\n\n')}\n`;
 }
 
 /** The trail with its full snapshots (no signed URLs), for anyone who wants to re-check. */
