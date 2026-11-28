@@ -42,7 +42,7 @@
 			aria-label="Notice for {ds.name}"
 			onclick={() => (open = !open)}>Notice</button
 		>
-		<div class="notice" id={noticeId} hidden={!open}><SourceNotice text={notice} /></div>
+		<div class="ds-notice" id={noticeId} hidden={!open}><SourceNotice text={notice} /></div>
 	{/if}
 </li>
 
@@ -78,11 +78,11 @@
 	.toggle[aria-expanded='true'] {
 		color: var(--color-ink);
 	}
-	.notice {
+	.ds-notice {
 		grid-column: 1 / -1;
 		padding: 0 0 0.5rem 1.625rem;
 	}
-	.notice[hidden] {
+	.ds-notice[hidden] {
 		display: none;
 	}
 </style>

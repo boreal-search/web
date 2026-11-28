@@ -7,14 +7,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import SourceNotice from '#lib/components/SourceNotice.svelte';
-	import { distinctNotices } from '#lib/notice.js';
 	import type { TrailStep } from '#lib/trail.js';
 	import { pdfHref, type Evidence } from './evidence.svelte.js';
 	import EvidenceHead from './EvidenceHead.svelte';
 	import type { EvidenceClose } from './EvidencePanes.svelte';
 	import PageRender from './PageRender.svelte';
 	import ResultRow from './ResultRow.svelte';
-	import SourceNotices from './SourceNotices.svelte';
 
 	let {
 		step,
@@ -30,7 +28,7 @@
 		/** Data source names the user can search now, by id. */
 		sourceNames: ReadonlyMap<string, string>;
 		permanentLinks: boolean;
-		/** Data source id → its notice: shown with the page viewed and under the list. */
+		/** Data source id → its notice: shown with the page viewed. */
 		notices: ReadonlyMap<string, string>;
 		close: EvidenceClose;
 	} = $props();
@@ -131,18 +129,11 @@
 							<a class="loc" href={pdfHref(shown)} target="_blank" rel="external noopener"
 								>PDF p.{shown.page_number} ↗</a
 							>
-							{#if shownNotice}<div class="notice"><SourceNotice text={shownNotice} /></div>{/if}
+							{#if shownNotice}<div class="ds-notice"><SourceNotice text={shownNotice} /></div>{/if}
 						</figcaption>
 					</figure>
 				{/if}
 			</div>
-			<SourceNotices
-				notices={distinctNotices(
-					results.map((r) => r.data_source_id),
-					notices
-				)}
-				label="Notices for these pages"
-			/>
 		{/if}
 	</section>
 {/if}
@@ -220,7 +211,7 @@
 			align-items: baseline;
 			gap: 0 1rem;
 		}
-		.notice {
+		.ds-notice {
 			flex-basis: 100%;
 			margin-top: 0.25rem;
 		}
