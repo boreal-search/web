@@ -1,13 +1,16 @@
 <!--
 	Search options' Data sources: grouped by org, then Public, with All / None per group. Within a
 	group, data sources sit under the engine's headings (PickerHeading, collapsible), or one per
-	line when none has a heading. Ticks write straight into `unpicked`.
+	line when none has a heading (their notices under the list). Ticks write straight into
+	`unpicked`.
 -->
 <script lang="ts">
 	import type { SvelteSet } from 'svelte/reactivity';
+	import { distinctNotices } from '#lib/notice.js';
 	import { pickerHeadings, type PickerGroup } from '#lib/picker.js';
 	import PickerHeading from './PickerHeading.svelte';
 	import PickerItem from './PickerItem.svelte';
+	import SourceNotices from './SourceNotices.svelte';
 
 	let {
 		groups,
@@ -57,10 +60,20 @@
 					{/each}
 				{:else}
 					{#each group.dataSources as ds (ds.id)}
-						<PickerItem {ds} {unpicked} notice={notices.get(ds.id)} />
+						<PickerItem {ds} {unpicked} />
 					{/each}
 				{/if}
 			</ul>
+			{#if !headings}
+				<div class="notices">
+					<SourceNotices
+						notices={distinctNotices(
+							group.dataSources.map((ds) => ds.id),
+							notices
+						)}
+					/>
+				</div>
+			{/if}
 		</fieldset>
 	{:else}
 		<p class="muted">No data sources are available right now.</p>
@@ -97,7 +110,8 @@
 		padding-inline: 0;
 		font-size: 0.8125rem;
 	}
-	ul {
+	ul,
+	.notices {
 		grid-column: 1 / -1;
 		margin: 0;
 		padding: 0;

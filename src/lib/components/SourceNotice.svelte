@@ -24,7 +24,7 @@
 		max-width: 68ch;
 		font-size: 0.8125rem;
 		line-height: 1.5;
-		color: var(--color-muted);
+		color: var(--color-ink);
 		white-space: pre-line;
 		overflow-wrap: anywhere;
 	}

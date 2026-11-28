@@ -40,9 +40,9 @@ describe('pickerHeadings', () => {
 });
 
 describe('ticked', () => {
-	it('reads all, some or none of the ids as ticked', () => {
-		expect(ticked(['a', 'b'], new Set())).toBe('all');
-		expect(ticked(['a', 'b'], new Set(['a']))).toBe('some');
-		expect(ticked(['a', 'b'], new Set(['a', 'b', 'c']))).toBe('none');
+	it('counts the ticked ids and reads them as all, some or none', () => {
+		expect(ticked(['a', 'b'], new Set())).toEqual({ on: 2, state: 'all' });
+		expect(ticked(['a', 'b'], new Set(['a']))).toEqual({ on: 1, state: 'some' });
+		expect(ticked(['a', 'b'], new Set(['a', 'b', 'c']))).toEqual({ on: 0, state: 'none' });
 	});
 });

@@ -18,7 +18,8 @@
 		email,
 		context,
 		notice = null,
-		ratings = null
+		ratings = null,
+		notices
 	}: {
 		title: string;
 		steps: readonly TrailStep[];
@@ -31,6 +32,8 @@
 		notice?: string | null;
 		/** The viewer's ratings when they may rate this trail (`canRate`, owner); null: no Good / Bad. */
 		ratings?: TrailRatings | null;
+		/** Data source id → its notice, for the export. */
+		notices: ReadonlyMap<string, string>;
 	} = $props();
 
 	let renaming = $state(false);
@@ -70,6 +73,7 @@
 		{email}
 		{context}
 		{notice}
+		{notices}
 		onrename={() => (renaming = true)}
 	/>
 </div>

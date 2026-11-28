@@ -129,9 +129,15 @@
 							<a class="loc" href={pdfHref(shown)} target="_blank" rel="external noopener"
 								>PDF p.{shown.page_number} ↗</a
 							>
-							{#if shownNotice}<div class="ds-notice"><SourceNotice text={shownNotice} /></div>{/if}
+							{#if shownNotice}
+								<div class="ds-notice in-caption"><SourceNotice text={shownNotice} /></div>
+							{/if}
 						</figcaption>
 					</figure>
+					<!-- Medium panes pin the figure: its notice sits below it instead, scrolling away. -->
+					{#if shownNotice}
+						<div class="ds-notice below"><SourceNotice text={shownNotice} /></div>
+					{/if}
 				{/if}
 			</div>
 		{/if}
@@ -215,6 +221,18 @@
 			flex-basis: 100%;
 			margin-top: 0.25rem;
 		}
+		.in-caption {
+			display: none;
+		}
+		.below {
+			order: -1;
+			margin: 0;
+			padding: 0.5rem 0 0.75rem;
+			border-bottom: 1px solid var(--color-rule);
+		}
+		.layout:has(.below) .viewer {
+			border-bottom: 0;
+		}
 		/* A control shaped like the locators beside it. */
 		.zoom {
 			min-height: 0;
@@ -235,6 +253,12 @@
 		.viewer {
 			order: 0;
 			border-bottom: 0;
+		}
+		.in-caption {
+			display: block;
+		}
+		.below {
+			display: none;
 		}
 		.viewer :global(img) {
 			max-height: calc(100dvh - var(--head, 4rem) - 3rem);

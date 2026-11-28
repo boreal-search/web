@@ -241,6 +241,7 @@
 					context={orgName(stored ? stored.org_id : orgId)}
 					notice={actionNotice}
 					ratings={stored?.ratings ?? null}
+					{notices}
 				/>
 				{#if !data.history && canRefine}
 					<p class="note">

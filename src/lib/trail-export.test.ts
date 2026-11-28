@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { trailFileName, trailJson, trailMarkdown } from './trail-export.js';
+import { trailFileName, trailJson, trailMarkdown, trailNotices } from './trail-export.js';
 import { applyEvent } from './trail.js';
 import { answer, step } from './trail.fixture.js';
 
@@ -8,7 +8,8 @@ const meta = {
 	exported_at: '2026-10-28T21:02:00Z',
 	email: 'reviewer@example.com',
 	context: 'Kettle Ridge Review',
-	origin: 'https://boreal.test'
+	origin: 'https://boreal.test',
+	notices: []
 };
 
 const plan = { document_id: 'plan', title: 'Offsetting Plan' };
@@ -104,6 +105,35 @@ Exported 2026-10-28 21:02 UTC · reviewer@example.com · Kettle Ridge Review
 			'    Build it [1]:\n    ```sh\n    cd  src\n\n      make -j4\n    ```\n' +
 				'    ``` make x.efi ```\n    Run `a b`.\n'
 		);
+	});
+});
+
+describe('trail notices', () => {
+	const licence = 'Not an official version.\nSee https://example.ca/licence .';
+
+	it('gives each distinct notice of the sources in the results once', () => {
+		const notices = new Map([
+			['kettle', licence],
+			['other', 'Unused']
+		]);
+		expect(trailNotices([step(1), step(2)], notices)).toEqual([licence]);
+		expect(trailNotices([step(1)], new Map())).toEqual([]);
+	});
+
+	it('closes the Markdown with them, each line indented', () => {
+		const text = trailMarkdown({ ...meta, notices: [licence, 'Second'] }, [step(1)]);
+		expect(
+			text.endsWith(
+				'Source notices\n    Not an official version.\n    See https://example.ca/licence .\n\n    Second\n'
+			)
+		).toBe(true);
+		expect(trailMarkdown(meta, [step(1)])).not.toContain('Source notices');
+	});
+
+	it('carries them in the JSON', () => {
+		expect(JSON.parse(trailJson({ ...meta, notices: [licence] }, [step(1)])).notices).toEqual([
+			licence
+		]);
 	});
 });
 

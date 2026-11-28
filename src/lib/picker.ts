@@ -17,7 +17,7 @@ export interface PickerGroup {
 	dataSources: PickerDataSource[];
 }
 
-export const OTHER = 'Other';
+const OTHER = 'Other';
 
 /** The picker from access alone: ids stand in for names until (unless) the engine's listing arrives. */
 export const idPicker = (
@@ -54,11 +54,11 @@ export function pickerHeadings(dataSources: readonly PickerDataSource[]): Picker
 		);
 }
 
-/** How many of `ids` are ticked, for a heading's tri-state checkbox. */
+/** How many of `ids` are ticked, and so a heading's tri-state checkbox. */
 export function ticked(
 	ids: readonly string[],
 	unpicked: ReadonlySet<string>
-): 'all' | 'some' | 'none' {
+): { on: number; state: 'all' | 'some' | 'none' } {
 	const on = ids.filter((id) => !unpicked.has(id)).length;
-	return on === 0 ? 'none' : on === ids.length ? 'all' : 'some';
+	return { on, state: on === 0 ? 'none' : on === ids.length ? 'all' : 'some' };
 }

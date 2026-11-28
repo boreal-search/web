@@ -124,6 +124,7 @@ async function pickerGroups(access: Access): Promise<PickerGroup[]> {
 	}));
 }
 
+// Listing down = no notices, even on a stored trail; accepted: its pages need the engine too.
 async function sourceNotices(ids: string[]): Promise<Map<string, string>> {
 	const wanted = new Set(ids);
 	const list = wanted.size > 0 ? await allDataSources() : [];

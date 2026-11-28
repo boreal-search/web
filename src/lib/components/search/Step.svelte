@@ -126,7 +126,6 @@
 			</StepSummary>
 			<SourceNotices
 				notices={distinctNotices(citedDataSources(s.answer.citations, s.results), notices)}
-				label="Notices for the sources cited"
 			/>
 		{/if}
 		{#if problem}

@@ -4,7 +4,7 @@
 
 export type NoticePart = { kind: 'text'; text: string } | { kind: 'link'; text: string };
 
-const URL = /https?:\/\/[^\s<>"]+/g;
+const URL_RE = /https?:\/\/[^\s<>"]+/g;
 /** Sentence punctuation after a URL, not part of it ("…gc.ca)." / "…Licence.html ."). */
 const TRAILING = /[.,;:!?'"]+$/;
 
@@ -21,7 +21,7 @@ const count = (s: string, ch: string) => s.split(ch).length - 1;
 export function noticeParts(notice: string): NoticePart[] {
 	const parts: NoticePart[] = [];
 	let at = 0;
-	for (const m of notice.matchAll(URL)) {
+	for (const m of notice.matchAll(URL_RE)) {
 		const link = trimUrl(m[0]);
 		if (link.length <= 'https://'.length) continue;
 		if (m.index > at) parts.push({ kind: 'text', text: notice.slice(at, m.index) });
