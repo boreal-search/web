@@ -20,8 +20,7 @@
 	let step = $derived(data.step);
 	let ms = $derived(s.total_ms);
 	const show = (i: number | null) => {
-		if (i !== null)
-			document.getElementById(resultAnchorId(i + 1))?.scrollIntoView({ block: 'center' });
+		if (i !== null) document.getElementById(resultAnchorId(i))?.scrollIntoView({ block: 'center' });
 	};
 </script>
 
@@ -107,7 +106,7 @@
 		<h3>Results</h3>
 		<ol class="results">
 			{#each step.results as r, i (i)}
-				<li id={resultAnchorId(i + 1)}>
+				<li id={resultAnchorId(i)}>
 					<span class="mono rank">{i + 1}</span>
 					<div>
 						<p class="loc">{locator(r).join(' · ')}</p>

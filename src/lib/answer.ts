@@ -52,8 +52,8 @@ export interface Outline {
 /** A run of answer text, or one marker (`[1]`, or `[1, 2]` with one mark per ref). */
 export type AnswerSegment = { kind: 'text'; text: string } | { kind: 'cite'; marks: Mark[] };
 
-/** DOM id of result card n (1-based), the target of citation `[n]`. */
-export const resultAnchorId = (ref: number) => `result-${ref}`;
+/** DOM id of results[i]'s card, shown as number i + 1: what a citation of its page targets. */
+export const resultAnchorId = (i: number) => `result-${i + 1}`;
 
 /** Boxes thinner than this (a page fraction, ~1 px on a 1000 px page) are dropped. */
 const MIN_SIDE = 0.001;

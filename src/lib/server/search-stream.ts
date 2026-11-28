@@ -81,8 +81,7 @@ export function parseStepRequest(body: unknown): Parsed<StepRequest> {
 	const parsedContext: ContextStep[] = [];
 	for (const c of steps) {
 		const step = parseContextStep(c);
-		if (!step)
-			return bad('context', 'each step needs a query and, optionally, its scope and plan.');
+		if (!step) return bad('context', 'each step needs a query and, optionally, its scope.');
 		parsedContext.push(step);
 	}
 
@@ -122,11 +121,9 @@ function parseContextStep(c: unknown): ContextStep | null {
 			...(s.inferred_document_ids ? { inferred_document_ids: s.inferred_document_ids } : {})
 		};
 	}
-	if (c.plan != null) {
-		// The engine's own plan, echoed back: passed on as is, never read here beyond its ids.
-		if (!isRecord(c.plan) || JSON.stringify(c.plan).length > MAX_PLAN) return null;
-		step.plan = c.plan;
-	}
+	// The engine's own plan, echoed back: passed on as is, never read here beyond its ids. One that
+	// isn't an object or is too large is left out; the follow-up still runs, planned from the query.
+	if (isRecord(c.plan) && JSON.stringify(c.plan).length <= MAX_PLAN) step.plan = c.plan;
 	return step;
 }
 

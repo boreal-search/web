@@ -103,7 +103,7 @@ export class Evidence {
 		this.current = i;
 		if (this.active && this.active.result !== i) this.active = null;
 		if (!focus) return;
-		const el = document.getElementById(resultAnchorId(i + 1));
+		const el = document.getElementById(resultAnchorId(i));
 		el?.focus({ preventScroll: true });
 		el?.scrollIntoView({ block: 'nearest' });
 	};
@@ -165,7 +165,7 @@ export class Evidence {
 				if (usesSpace(e.target)) return;
 				e.preventDefault();
 				if (this.wide) this.zoomed = !this.zoomed;
-				else this.expand(current, document.getElementById(resultAnchorId(current + 1)));
+				else this.expand(current, document.getElementById(resultAnchorId(current)));
 				return;
 			case 'Escape':
 				if (this.expanded === null) return;

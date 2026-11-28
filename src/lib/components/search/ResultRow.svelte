@@ -36,7 +36,7 @@
 <!-- Click anywhere on a row to show its page; keyboard users have J/K and focus. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <li
-	id={resultAnchorId(i + 1)}
+	id={resultAnchorId(i)}
 	tabindex="-1"
 	aria-current={i === ev.current ? 'true' : undefined}
 	onclick={() => ev.select(i)}

@@ -197,7 +197,7 @@ describe('answerSegments', () => {
 	});
 
 	it('anchors match result positions', () => {
-		expect(resultAnchorId(1)).toBe('result-1');
+		expect(resultAnchorId(0)).toBe('result-1');
 	});
 });
 

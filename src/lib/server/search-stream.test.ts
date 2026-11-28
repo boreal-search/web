@@ -93,28 +93,38 @@ describe('parseStepRequest', () => {
 		[
 			'context scope ids not strings',
 			{ ...valid, context: [{ query: 'q', scope: { data_source_ids: [1] } }] }
-		],
-		['a context plan that is not an object', { ...valid, context: [{ query: 'q', plan: 'x' }] }],
-		[
-			'a context plan over the size cap',
-			{ ...valid, context: [{ query: 'q', plan: { intent: 'x'.repeat(40_000) } }] }
 		]
 	])('refuses %s', (_, body) => {
 		expect(parseStepRequest(body).ok).toBe(false);
 	});
 
-	it("passes a context step's plan on as is, unread, and leaves it out when absent", () => {
+	it("passes a context step's plan on as is, unread; leaves out one absent, not an object or too large", () => {
 		const plan = {
 			intent: 'Limitation periods under the IAA and the Fisheries Act',
 			facets: [{ q: 'IAA', scope: [], gated: false, retried: false }],
 			future_field: { nested: [1, 2] }
 		};
+		const huge = { intent: 'x'.repeat(40_000), facets: [{ scope: ['secret'] }] };
 		const out = parseStepRequest({
 			...valid,
-			context: [{ query: 'q1', plan }, { query: 'q2', plan: null }, { query: 'q3' }]
+			context: [
+				{ query: 'q1', plan },
+				{ query: 'q2', plan: null },
+				{ query: 'q3' },
+				{ query: 'q4', plan: 'x' },
+				{ query: 'q5', plan: huge }
+			]
 		});
 		if (!out.ok) throw new Error(out.error);
-		expect(out.value.context).toEqual([{ query: 'q1', plan }, { query: 'q2' }, { query: 'q3' }]);
+		expect(out.value.context).toEqual([
+			{ query: 'q1', plan },
+			{ query: 'q2' },
+			{ query: 'q3' },
+			{ query: 'q4' },
+			{ query: 'q5' }
+		]);
+		// A dropped plan never reaches the engine, so its ids aren't asked for either.
+		expect(requestedDataSources(out.value)).toEqual(['a']);
 	});
 
 	it('names every data source in the scope and the context, once', () => {
