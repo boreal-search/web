@@ -70,6 +70,25 @@ Exported 2026-10-28 21:02 UTC · reviewer@example.com · Kettle Ridge Review
 		expect(text).toMatch(/\[2\] Vol 3 · p\.431 · Not checked · /);
 	});
 
+	it('cites a page outside the results by its page: via a same-document result, else by id', () => {
+		const a = answer();
+		const [c1, c2] = a.citations;
+		a.citations = [
+			// [2] on a cross-referenced page of Vol 3, which no result shows
+			{ ...c2!, document_id: 'vol3', page_number: 12 },
+			// [3] in a document no result is from
+			{ ...c1!, ref: 3, document_id: 'other-doc', page_number: 7 }
+		];
+		const text = trailMarkdown(meta, [step(1, { answer: a })]);
+		expect(text).toContain(
+			'    [2] Vol 3 · p.12 · Verified\n        https://boreal.test/pdf/kettle/vol3?page=12\n'
+		);
+		expect(text).toContain(
+			'    [3] document other-doc · p.7 · Verified · "…predicted to be low in magnitude…"\n'
+		);
+		expect(text).not.toContain('other-doc?page=7');
+	});
+
 	it('keeps the lines of a markdown summary', () => {
 		const a = answer({ text: 'Two rules:\n\n- **Fines** apply [1].\n- Notice   is due [2].' });
 		expect(trailMarkdown(meta, [step(1, { answer: a })])).toContain(

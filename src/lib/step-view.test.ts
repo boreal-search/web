@@ -18,16 +18,16 @@ const text = (rs: ReturnType<typeof stepReadout>) =>
 describe('waiting bar', () => {
 	it('fills the search segment linearly, then sits full without results', () => {
 		const c = startClock(0, true);
-		expect(waitSegments(c, 300).map((s) => s.value)).toEqual([0.5, 0, 0]);
+		expect(waitSegments(c, 1000).map((s) => s.value)).toEqual([0.5, 0, 0]);
 		expect(waitSegments(c, 60_000).map((s) => s.value)).toEqual([1, 0, 0]);
 	});
 
 	it('moves to reading on results and to checking on its stage', () => {
 		let c = startClock(0, true);
 		c = tickClock(c, { type: 'results' }, 500);
-		expect(waitSegments(c, 1250).map((s) => s.value)).toEqual([1, 0.5, 0]);
-		c = tickClock(c, { type: 'stage', stage: 'checking', sentences: 2 }, 2000);
-		expect(waitSegments(c, 3000).map((s) => s.value)).toEqual([1, 1, 0.5]);
+		expect(waitSegments(c, 3000).map((s) => s.value)).toEqual([1, 0.5, 0]);
+		c = tickClock(c, { type: 'stage', stage: 'checking', sentences: 2 }, 6000);
+		expect(waitSegments(c, 7000).map((s) => s.value)).toEqual([1, 1, 0.5]);
 	});
 
 	it('weights 0.6 : 1.2 : 1.2, and only search without a summary', () => {
@@ -36,12 +36,15 @@ describe('waiting bar', () => {
 	});
 
 	it('steps in quarters with reduced motion', () => {
-		expect(waitSegments(startClock(0, true), 400, true)[0].value).toBe(0.5);
+		expect(waitSegments(startClock(0, true), 1100, true)[0].value).toBe(0.5);
 	});
 
 	it('labels stages only once reported, and drops search labels after results', () => {
 		let c = startClock(0, true);
 		expect(stageLabel(c)).toBeNull();
+		// Engine 2.x plans every search, a first one too, under this stage.
+		c = tickClock(c, { type: 'stage', stage: 'rewriting' }, 5);
+		expect(stageLabel(c)).toBe('Planning search');
 		c = tickClock(c, { type: 'stage', stage: 'searching', pages: 6214 }, 10);
 		expect(stageLabel(c)).toBe('Searching 6,214 pages');
 		c = tickClock(c, { type: 'results' }, 500);
