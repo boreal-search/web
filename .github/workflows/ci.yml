@@ -16,5 +16,11 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run check
       - run: bun run lint
+      # Tests import modules that read env; placeholders satisfy env.ts, nothing is called.
       - run: bun run test
+        env:
+          PUBLIC_SUPABASE_URL: http://localhost:54321
+          PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+          ENGINE_URL: http://localhost:8000
+          ENGINE_SERVICE_TOKEN: ci-placeholder
       - run: bun run build
