@@ -9,10 +9,14 @@ type StageEvent = Extract<EngineEvent, { type: 'stage' }>;
 /** Nothing shows for this long: fast searches never flash a bar. */
 export const WAIT_DELAY_MS = 300;
 
-/** The bar's segments: width weight and the typical time each takes, filled linearly. */
+/**
+ * The bar's segments: width weight and the typical time each takes, filled linearly. Times from
+ * engine 2.3 multi-part questions (2026-11-28): results ~2 s (planning ~1.1 s), the summary ~5 s,
+ * its check ~1.8 s. A stage that ends sooner fills its segment at once.
+ */
 const SEGMENTS = [
-	{ name: 'search', weight: 0.6, typical_ms: 600 },
-	{ name: 'reading', weight: 1.2, typical_ms: 1500 },
+	{ name: 'search', weight: 0.6, typical_ms: 2000 },
+	{ name: 'reading', weight: 1.2, typical_ms: 5000 },
 	{ name: 'checking', weight: 1.2, typical_ms: 2000 }
 ] as const;
 
