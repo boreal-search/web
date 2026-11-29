@@ -1,6 +1,7 @@
 <!--
-	The app sidebar's body: New search and the context switcher, the context's trails, then the
-	user menu at the foot. Shown as a column on wide screens and inside the drawer on phones.
+	The app sidebar's body: New search and the context switcher, the context's trail groups and
+	recent trails, then the user menu at the foot. Shown as a column on wide screens and inside the
+	drawer on phones.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
@@ -30,7 +31,7 @@
 		{/if}
 	</div>
 	<nav class="trails" aria-label="Trails">
-		<TrailList trails={data.trails} view={data.trailView} {onpick} />
+		<TrailList sections={data.trails} {onpick} />
 	</nav>
 	{#if data.user && data.nav}
 		<div class="foot">

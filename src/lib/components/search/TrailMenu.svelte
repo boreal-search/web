@@ -1,11 +1,14 @@
 <!--
 	The trail's "⋯" menu: export (anyone who can read it; works for trails that were never stored),
-	and for the owner of a stored trail rename, share and delete. Share and the delete
-	confirmation open as modals; their forms post to the search page's actions.
+	for the owner of a stored trail rename, share and delete, and for anyone who can read a stored
+	trail of this context, "Move to group" (their own groups). Share, the delete confirmation and
+	"New group…" open as modals; share and delete post to the search page's actions.
 -->
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { invalidate } from '$app/navigation';
 	import { tick } from 'svelte';
+	import { focusFirst, moveInMenu } from '#lib/menu.js';
 	import {
 		trailFileName,
 		trailJson,
@@ -14,7 +17,11 @@
 		type TrailExportMeta
 	} from '#lib/trail-export.js';
 	import type { TrailStep } from '#lib/trail.js';
+	import { groupOf, sendGroupOp, sidebarSections, type GroupOp } from '#lib/trail-groups.js';
 	import Modal from '#lib/components/Modal.svelte';
+	import { TRAILS_DEPENDENCY } from './layout-prefs.js';
+	import MoveToGroup from './MoveToGroup.svelte';
+	import NewGroup from './NewGroup.svelte';
 	import TrailShare, { type StoredTrail } from './TrailShare.svelte';
 
 	let {
@@ -45,16 +52,32 @@
 	let open = $state(false);
 	let sharing = $state(false);
 	let deleting = $state(false);
+	let grouping = $state(false);
+	let filingProblem = $state<string | null>(null);
 	let button = $state<HTMLButtonElement>();
 	let menu = $state<HTMLElement>();
 	let owner = $derived(trail?.isOwner ? trail : null);
-
-	const items = () => [...(menu?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])];
+	const loaded = sidebarSections();
+	/** The user's groups in this context. */
+	let sections = $derived(loaded());
+	/** Groups only take trails of their own context. */
+	let filing = $derived(
+		trail && trail.org_id === sections.org_id
+			? { trailId: trail.id, current: groupOf(sections, trail.id)?.id ?? null }
+			: null
+	);
 
 	async function show() {
 		open = true;
+		filingProblem = null;
 		await tick();
-		items()[0]?.focus();
+		focusFirst(menu);
+	}
+
+	async function file(op: GroupOp) {
+		filingProblem = await sendGroupOp(op);
+		await invalidate(TRAILS_DEPENDENCY);
+		button?.focus();
 	}
 
 	function close(refocus = true) {
@@ -64,17 +87,11 @@
 
 	/** Arrow keys move between items; Escape closes; Tab leaves (and closes). */
 	function onkeydown(e: KeyboardEvent) {
-		const all = items();
-		const at = all.indexOf(document.activeElement as HTMLElement);
-		const go = (i: number) => all[(i + all.length) % all.length]?.focus();
-		if (e.key === 'ArrowDown') go(at + 1);
-		else if (e.key === 'ArrowUp') go(at - 1);
-		else if (e.key === 'Home') go(0);
-		else if (e.key === 'End') go(all.length - 1);
-		else if (e.key === 'Escape') close();
-		else if (e.key === 'Tab') return close(false);
-		else return;
-		e.preventDefault();
+		if (moveInMenu(menu, e.key)) e.preventDefault();
+		else if (e.key === 'Escape') {
+			e.preventDefault();
+			close();
+		} else if (e.key === 'Tab') close(false);
 	}
 
 	/** Pick an item: close the menu without refocusing, since the item may move focus. */
@@ -145,6 +162,15 @@
 			<button type="button" role="menuitem" tabindex="-1" onclick={pick(() => download('json'))}>
 				Export JSON
 			</button>
+			{#if filing}
+				<MoveToGroup
+					groups={sections.groups}
+					{...filing}
+					{pick}
+					onfile={file}
+					onnew={() => (grouping = true)}
+				/>
+			{/if}
 			{#if owner}
 				<hr />
 				<button type="button" role="menuitem" tabindex="-1" onclick={pick(() => (deleting = true))}>
@@ -153,7 +179,17 @@
 			{/if}
 		</div>
 	{/if}
+	{#if filingProblem}<p class="notice problem" role="status">{filingProblem}</p>{/if}
 </div>
+
+{#if filing}
+	<NewGroup
+		bind:open={grouping}
+		trailId={filing.trailId}
+		first={sections.groups.length === 0}
+		onclose={() => button?.focus()}
+	/>
+{/if}
 
 {#if owner}
 	<Modal bind:open={sharing} title="Share trail" onclose={() => button?.focus()}>
@@ -205,7 +241,7 @@
 		border: 1px solid var(--color-edge);
 		background: var(--color-surface);
 	}
-	[role='menuitem'] {
+	[role='menu'] :global([role^='menuitem']) {
 		justify-content: flex-start;
 		width: 100%;
 		min-height: 2.5rem;
@@ -216,16 +252,25 @@
 		font-weight: 400;
 		text-align: left;
 	}
-	[role='menuitem']:hover,
-	[role='menuitem']:focus-visible {
+	[role='menu'] :global([role^='menuitem']:hover),
+	[role='menu'] :global([role^='menuitem']:focus-visible) {
 		background: var(--color-page);
 	}
-	[role='menuitem']:focus-visible {
+	[role='menu'] :global([role^='menuitem']:focus-visible) {
 		outline: 2px solid var(--color-accent);
 		outline-offset: -2px;
 	}
+	.problem {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.25rem);
+		z-index: 4;
+		width: max-content;
+		max-width: 16rem;
+		margin: 0;
+	}
 	@media (max-width: 47.5rem) {
-		[role='menuitem'] {
+		[role='menu'] :global([role^='menuitem']) {
 			min-height: 2.75rem;
 		}
 	}
