@@ -45,7 +45,7 @@ export async function listSidebar(
 	const org = contextOrg(context);
 	let groups = db
 		.from('trail_groups')
-		.select(`id, name, collapsed, trail_placements(trails(${TRAIL_COLUMNS}))`)
+		.select(`id, name, collapsed, trail_placements(position, trails(${TRAIL_COLUMNS}))`)
 		.order('position')
 		.order('created_at');
 	groups = org ? groups.eq('org_id', org) : groups.is('org_id', null);
@@ -76,8 +76,8 @@ export async function listSidebar(
 			name: group.name,
 			collapsed: group.collapsed,
 			trails: group.trail_placements
+				.sort((a, b) => a.position - b.position)
 				.flatMap((p) => (p.trails ? [sidebarTrail(p.trails, userId)] : []))
-				.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.id.localeCompare(b.id))
 		})),
 		recent: (more ? r.data.slice(0, limit) : r.data).map((t) => sidebarTrail(t, userId)),
 		all: limit === null,
@@ -144,8 +144,14 @@ export async function runGroupOp(
 			return failed(
 				(await db.rpc('reorder_trail_groups', { org: contextOrg(context), ids: op.ids })).error
 			);
-		case 'file':
-			return failed((await file(op.trail_id, op.group_id)).error);
+		case 'file': {
+			// Upserted first in the group (or kept in place there), then put where it was dropped.
+			const problem = failed((await file(op.trail_id, op.group_id)).error);
+			if (problem || !op.ids) return problem;
+			return failed(
+				(await db.rpc('reorder_group_trails', { grp: op.group_id, ids: op.ids })).error
+			);
+		}
 		case 'unfile':
 			return failed(
 				(

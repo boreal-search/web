@@ -1,7 +1,8 @@
 <!--
 	A sidebar section's trail rows. Each reopens its trail; the one shown is marked. One line per
 	trail: the title, cut with an ellipsis (whole title, context and date on hover), and a "shared"
-	marker on trails someone else shared. Rows drag into groups (see SidebarGroups).
+	marker on trails someone else shared. Rows drag into groups (see SidebarGroups); in a group, a
+	dragged trail shows a line where it will land between them.
 -->
 <script lang="ts">
 	import { stamp } from '#lib/format.js';
@@ -15,7 +16,8 @@
 		board,
 		onpick,
 		id,
-		labelledby
+		labelledby,
+		group
 	}: {
 		trails: readonly SidebarTrail[];
 		currentId: string | null;
@@ -24,7 +26,17 @@
 		onpick?: () => void;
 		id?: string;
 		labelledby?: string;
+		/** The group these rows are in (drops between them); none for Recent. */
+		group?: string;
 	} = $props();
+
+	let target = $derived(board.target);
+	const line = (trailId: string) =>
+		target?.kind === 'row' && target.group === group && target.id === trailId
+			? target.before
+				? 'before'
+				: 'after'
+			: undefined;
 
 	/** The row's tooltip: the whole title, then where and when (the row shows only the title). */
 	const hint = (t: SidebarTrail) =>
@@ -33,7 +45,10 @@
 
 <ul {id} aria-labelledby={labelledby}>
 	{#each trails as t (t.id)}
-		<li>
+		<li
+			data-line={line(t.id)}
+			ondragover={group ? (e) => board.overRow(group, t.id, e) : undefined}
+		>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, plus params -->
 			<a
 				href={href(t.id)}
@@ -61,6 +76,23 @@
 		gap: 1px;
 		margin: 0;
 		padding: 0;
+	}
+	li {
+		position: relative;
+	}
+	li[data-line]::before {
+		content: '';
+		position: absolute;
+		z-index: 1;
+		inset-inline: 0;
+		height: 2px;
+		background: var(--color-ink);
+	}
+	li[data-line='before']::before {
+		top: -1px;
+	}
+	li[data-line='after']::before {
+		bottom: -1px;
 	}
 	li a {
 		display: flex;

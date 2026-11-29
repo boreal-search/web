@@ -1,12 +1,12 @@
 // Trail groups (docs/trail-groups.md): the sidebar's sections. Your groups, in your order, each
-// listing its trails newest first, then Recent: the trails you haven't placed. Shared by the
+// listing its trails in your order, then Recent: the trails you haven't placed, newest first. Shared by the
 // layout load, POST /trail-groups, the sidebar (drag and menus) and the trail menu.
 import { resolve } from '$app/paths';
 import { createContext } from 'svelte';
 
 export const GROUP_NAME_MAX = 80;
 /** The name "New group…" suggests while you have none. */
-export const SUGGESTED_GROUP = 'Starred';
+export const SUGGESTED_GROUP = 'starred';
 /** Trails Recent lists before "View all". Grouped trails are always listed in full. */
 export const TRAIL_LIMIT = 20;
 
@@ -25,7 +25,7 @@ export interface TrailGroup {
 	id: string;
 	name: string;
 	collapsed: boolean;
-	/** Newest activity first. */
+	/** In the user's order: a newly filed trail first. */
 	trails: SidebarTrail[];
 }
 
@@ -46,16 +46,22 @@ export type GroupOp =
 	| { op: 'delete'; group_id: string }
 	| { op: 'collapse'; group_id: string; collapsed: boolean }
 	| { op: 'order'; ids: string[] }
-	| { op: 'file'; trail_id: string; group_id: string }
+	/**
+	 * File (or move) a trail into a group: first in it, or where `ids` (the group's trail order
+	 * afterwards, this trail included) puts it. Within its own group, `ids` reorders.
+	 */
+	| { op: 'file'; trail_id: string; group_id: string; ids: string[] | null }
 	| { op: 'unfile'; trail_id: string };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const uuid = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
 
-/** A group name as stored: one line, trimmed, within the limit; null when empty. */
+const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 1000 && v.every(uuid);
+
+/** A group name as stored: one line, trimmed, lowercase, within the limit; null when empty. */
 export function groupName(v: unknown): string | null {
 	if (typeof v !== 'string') return null;
-	const name = v.replace(/\s+/g, ' ').trim().slice(0, GROUP_NAME_MAX).trim();
+	const name = v.replace(/\s+/g, ' ').trim().toLowerCase().slice(0, GROUP_NAME_MAX).trim();
 	return name || null;
 }
 
@@ -81,18 +87,27 @@ export function parseGroupOp(body: unknown): GroupOp | null {
 				? { op: 'collapse', group_id: b.group_id, collapsed: b.collapsed }
 				: null;
 		case 'order':
-			return Array.isArray(b.ids) && b.ids.length <= 50 && b.ids.every(uuid)
-				? { op: 'order', ids: b.ids }
+			return ids(b.ids) && b.ids.length <= 50 ? { op: 'order', ids: b.ids } : null;
+		case 'file': {
+			const order = b.ids ?? null;
+			return uuid(b.trail_id) && uuid(b.group_id) && (order === null || ids(order))
+				? { op: 'file', trail_id: b.trail_id, group_id: b.group_id, ids: order }
 				: null;
-		case 'file':
-			return uuid(b.trail_id) && uuid(b.group_id)
-				? { op: 'file', trail_id: b.trail_id, group_id: b.group_id }
-				: null;
+		}
 		case 'unfile':
 			return uuid(b.trail_id) ? { op: 'unfile', trail_id: b.trail_id } : null;
 		default:
 			return null;
 	}
+}
+
+/** Items in the order of `ids`; those not listed keep their order after the listed ones. */
+function inOrder<T extends { id: string }>(items: readonly T[], ids: readonly string[]): T[] {
+	const at = (id: string) => {
+		const i = ids.indexOf(id);
+		return i === -1 ? ids.length : i;
+	};
+	return [...items].sort((a, b) => at(a.id) - at(b.id));
 }
 
 const newestFirst = (a: SidebarTrail, b: SidebarTrail) =>
@@ -135,23 +150,18 @@ export function applyGroupOp(s: TrailSections, op: GroupOp): TrailSections {
 				recent: [...s.recent, ...gone.trails].sort(newestFirst)
 			};
 		}
-		case 'order': {
-			const at = (id: string) => {
-				const i = op.ids.indexOf(id);
-				return i === -1 ? op.ids.length : i;
-			};
-			return { ...s, groups: [...s.groups].sort((a, b) => at(a.id) - at(b.id)) };
-		}
+		case 'order':
+			return { ...s, groups: inOrder(s.groups, op.ids) };
 		case 'file': {
 			const t = trail(op.trail_id);
 			if (!t || !s.groups.some((g) => g.id === op.group_id)) return s;
 			const rest = without(t.id);
+			const put = (trails: SidebarTrail[]) =>
+				op.ids ? inOrder([t, ...trails], op.ids) : [t, ...trails];
 			return {
 				...s,
 				recent: rest.recent,
-				groups: rest.groups.map((g) =>
-					g.id === op.group_id ? { ...g, trails: [...g.trails, t].sort(newestFirst) } : g
-				)
+				groups: rest.groups.map((g) => (g.id === op.group_id ? { ...g, trails: put(g.trails) } : g))
 			};
 		}
 		case 'unfile': {
@@ -163,7 +173,7 @@ export function applyGroupOp(s: TrailSections, op: GroupOp): TrailSections {
 	}
 }
 
-/** Group ids with `id` moved `by` places (Move up: -1), or null when it can't move. */
+/** Ids with `id` moved `by` places (Move up: -1), or null when it can't move. */
 export function shifted(ids: readonly string[], id: string, by: number): string[] | null {
 	const from = ids.indexOf(id);
 	const to = from + by;
@@ -173,17 +183,20 @@ export function shifted(ids: readonly string[], id: string, by: number): string[
 	return next;
 }
 
-/** Group ids with `id` dropped before (or after) `target`, or null when nothing changes. */
+/**
+ * Ids with `id` dropped before (or after) `target`, `id` coming from this list or from elsewhere;
+ * null when nothing changes.
+ */
 export function dropped(
 	ids: readonly string[],
 	id: string,
 	target: string,
 	before: boolean
 ): string[] | null {
-	if (id === target || !ids.includes(id) || !ids.includes(target)) return null;
+	if (id === target || !ids.includes(target)) return null;
 	const next = ids.filter((x) => x !== id);
 	next.splice(next.indexOf(target) + (before ? 0 : 1), 0, id);
-	return next.every((x, i) => x === ids[i]) ? null : next;
+	return next.length === ids.length && next.every((x, i) => x === ids[i]) ? null : next;
 }
 
 /** The app shell's sections, for the trail menu's "Move to group" (set by the (app) layout). */

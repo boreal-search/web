@@ -13,15 +13,20 @@ sidebar mockups: https://claude.ai/artifact/4XqdF7qNLpiGMpz3agURjm (private to t
   put a group id on `trails`.
 - **Groups are scoped to the org context** (`org_id`, null = Public) and show only in that context.
   A trail can only be placed in a group of its own context.
-- **Groups are plain, renamable, deletable.** No built-in group, no naming convention.
+- **Groups are plain, renamable, deletable.** No built-in group, no naming convention. Names are
+  stored lowercase, so they are unique whatever the case (2026-11-29).
+- **A trail is in at most one of your groups.** No tags or multi-group filing (reconfirmed 2026-11-29).
+- **Leaving an org keeps your groups there**, unseen until you rejoin (2026-11-29).
 
 ## Also decided (2026-11-28, from the mockups)
 
 - **Recent** is not a group: it is the trails you haven't placed, newest first, with today's
   "show all" behaviour. It is always the last section, so it can't push groups off screen. Someone
   who never makes a group sees today's sidebar.
-- **No seeded "Starred".** With no groups yet, "New group…" suggests the name _Starred_.
-- **Group order** is yours. **Trails inside a group** are newest activity first (no manual order).
+- **No seeded "starred".** With no groups yet, "New group…" suggests the name _starred_.
+- **Group order** is yours. **Trails inside a group** are in your order too (changed 2026-11-29):
+  a filed trail goes to the top of the group unless it was dropped at a specific spot in its rows.
+  Keyboard and phone: "Move up in group" / "Move down in group" in the trail menu.
 - **Drag and drop** (founder asked for it to be smart): drag a trail onto a group header or into a
   group's rows to file it; onto Recent to remove it from its group; drag group headers to reorder.
   A collapsed group springs open after a short hover; a clear drop line/target shows where it lands;
@@ -43,7 +48,7 @@ trail_groups
   id          uuid pk default gen_random_uuid()
   user_id     uuid not null default auth.uid() references profiles on delete cascade
   org_id      uuid null references orgs on delete cascade      -- null = Public context
-  name        text not null check (char_length(btrim(name)) between 1 and 80)
+  name        text not null check (char_length(btrim(name)) between 1 and 80)  -- stored lowercase
   position    int  not null
   collapsed   bool not null default false
   created_at  timestamptz not null default now()
@@ -53,9 +58,11 @@ trail_placements
   user_id     uuid not null default auth.uid() references profiles on delete cascade
   trail_id    uuid not null references trails on delete cascade
   group_id    uuid not null references trail_groups on delete cascade
+  position    int  not null                                    -- order in the group; filed = top (trigger)
   primary key (user_id, trail_id)                              -- one group per person per trail
 
 reorder_trail_groups(org uuid, ids uuid[])  -- RPC: positions from array order; caller's groups only; idempotent
+reorder_group_trails(grp uuid, ids uuid[])   -- RPC: trail_placements.position from array order; idempotent
 ```
 
 RLS and integrity (the parts that are expensive to get wrong):

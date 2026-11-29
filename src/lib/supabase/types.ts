@@ -316,6 +316,7 @@ export interface Database {
 					user_id: string;
 					/** null: the Public context. */
 					org_id: string | null;
+					/** Stored trimmed and lowercase (unique per user and context). */
 					name: string;
 					position: number;
 					collapsed: boolean;
@@ -329,7 +330,8 @@ export interface Database {
 			};
 			/** One per (user, trail): which of the user's groups the trail sits in. */
 			trail_placements: {
-				Row: { user_id: string; trail_id: string; group_id: string };
+				/** `position`: the order inside the group; set first on filing by a trigger. */
+				Row: { user_id: string; trail_id: string; group_id: string; position: number };
 				Insert: { user_id?: string; trail_id: string; group_id: string };
 				Update: { group_id?: string };
 				Relationships: [
@@ -479,6 +481,8 @@ export interface Database {
 			can_place_trail: { Args: { p_trail_id: string; p_group_id: string }; Returns: boolean };
 			/** Positions from array order, for the caller's groups in one context. Idempotent. */
 			reorder_trail_groups: { Args: { org: string | null; ids: string[] }; Returns: undefined };
+			/** Positions from array order, for the caller's trails in one of their groups. Idempotent. */
+			reorder_group_trails: { Args: { grp: string; ids: string[] }; Returns: undefined };
 			/** Owner, shares, and (to the owner only) org members it could be shared with. */
 			trail_people: {
 				Args: { p_trail_id: string };

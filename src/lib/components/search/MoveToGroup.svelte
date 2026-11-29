@@ -1,10 +1,10 @@
 <!--
 	The trail menu's "Move to group" items: the user's groups in this context (the current one
-	checked), "New group…", and "Remove from group" when it is in one. Item styles come from the
-	menu around it.
+	checked), "New group…", and when it is in one, Move up / Move down inside it and "Remove from
+	group". Item styles come from the menu around it.
 -->
 <script lang="ts">
-	import type { GroupOp, TrailGroup } from '#lib/trail-groups.js';
+	import { shifted, type GroupOp, type TrailGroup } from '#lib/trail-groups.js';
 
 	let {
 		groups,
@@ -25,6 +25,13 @@
 	} = $props();
 
 	const id = $props.id();
+	let order = $derived(groups.find((g) => g.id === current)?.trails.map((t) => t.id) ?? []);
+	/** Its group's order with this trail moved `by` places, or null at an end. */
+	const moved = (by: number) => shifted(order, trailId, by);
+	const move = (ids: string[]) =>
+		pick(() => {
+			if (current) onfile({ op: 'file', trail_id: trailId, group_id: current, ids });
+		});
 </script>
 
 <hr />
@@ -36,7 +43,7 @@
 			role="menuitemradio"
 			tabindex="-1"
 			aria-checked={g.id === current}
-			onclick={pick(() => onfile({ op: 'file', trail_id: trailId, group_id: g.id }))}
+			onclick={pick(() => onfile({ op: 'file', trail_id: trailId, group_id: g.id, ids: null }))}
 		>
 			{g.name}
 		</button>
@@ -44,6 +51,16 @@
 </div>
 <button type="button" role="menuitem" tabindex="-1" onclick={pick(onnew)}>New group…</button>
 {#if current}
+	{@const up = moved(-1)}
+	{@const down = moved(1)}
+	{#if up}
+		<button type="button" role="menuitem" tabindex="-1" onclick={move(up)}>Move up in group</button>
+	{/if}
+	{#if down}
+		<button type="button" role="menuitem" tabindex="-1" onclick={move(down)}>
+			Move down in group
+		</button>
+	{/if}
 	<button
 		type="button"
 		role="menuitem"

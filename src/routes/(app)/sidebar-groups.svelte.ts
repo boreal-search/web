@@ -15,11 +15,19 @@ import {
 export type Drag =
 	{ kind: 'trail'; id: string; org_id: string | null } | { kind: 'group'; id: string };
 
-/** Where the drag would land: into a group, back to Recent, or a line before/after a group. */
+/**
+ * Where the drag would land: a group's top (dropped on its header), a line before/after one of
+ * its trails, back to Recent, or (a dragged group) a line before/after another group.
+ */
 export type Target =
 	| { kind: 'group'; id: string }
+	| { kind: 'row'; group: string; id: string; before: boolean }
 	| { kind: 'recent' }
 	| { kind: 'line'; id: string; before: boolean };
+
+/** The group a target is in, if any. */
+export const targetGroup = (t: Target) =>
+	t.kind === 'row' ? t.group : t.kind === 'recent' ? null : t.id;
 
 /** How long a dragged trail hovers on a collapsed group before it springs open. */
 const SPRING_MS = 600;
@@ -53,13 +61,18 @@ export class SidebarGroups {
 	isOpen = (group: { id: string; collapsed: boolean }) =>
 		!group.collapsed || this.sprung.includes(group.id);
 
+	/** A trail of this context, which groups here can take. */
+	#fileable = (d: Drag | null): d is Drag & { kind: 'trail' } =>
+		d?.kind === 'trail' && d.org_id === this.shown.org_id;
+
+	#trailIds = (groupId: string) =>
+		this.shown.groups.find((g) => g.id === groupId)?.trails.map((t) => t.id) ?? [];
+
 	/** Where the current drag may land over this group, given the pointer's height in it. */
 	#over(groupId: string, e: DragEvent): Target | null {
 		const d = this.drag;
-		if (d?.kind === 'trail')
-			return d.org_id === this.shown.org_id && groupOf(this.shown, d.id)?.id !== groupId
-				? { kind: 'group', id: groupId }
-				: null;
+		if (this.#fileable(d))
+			return this.#trailIds(groupId)[0] !== d.id ? { kind: 'group', id: groupId } : null;
 		if (d?.kind === 'group' && d.id !== groupId) {
 			const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
 			return { kind: 'line', id: groupId, before: e.clientY < box.top + box.height / 2 };
@@ -90,6 +103,21 @@ export class SidebarGroups {
 		this.target = target;
 	}
 
+	/** A dragged trail over one of a group's trails: a line above or below it. */
+	overRow(groupId: string, trailId: string, e: DragEvent) {
+		if (!this.#fileable(this.drag)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+		const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		this.target = {
+			kind: 'row',
+			group: groupId,
+			id: trailId,
+			before: e.clientY < box.top + box.height / 2
+		};
+	}
+
 	overRecent(e: DragEvent) {
 		const d = this.drag;
 		if (d?.kind !== 'trail' || !groupOf(this.shown, d.id)) return;
@@ -118,9 +146,15 @@ export class SidebarGroups {
 		const { drag, target } = this;
 		this.end();
 		if (!drag || !target) return;
-		if (drag.kind === 'trail' && target.kind === 'group')
-			void this.run({ op: 'file', trail_id: drag.id, group_id: target.id });
-		else if (drag.kind === 'trail' && target.kind === 'recent')
+		if (drag.kind === 'trail' && target.kind === 'group') {
+			// On the header: first in the group. Already in it, that takes an explicit order.
+			const ids = this.#trailIds(target.id);
+			const order = ids.includes(drag.id) ? [drag.id, ...ids.filter((x) => x !== drag.id)] : null;
+			void this.run({ op: 'file', trail_id: drag.id, group_id: target.id, ids: order });
+		} else if (drag.kind === 'trail' && target.kind === 'row') {
+			const ids = dropped(this.#trailIds(target.group), drag.id, target.id, target.before);
+			if (ids) void this.run({ op: 'file', trail_id: drag.id, group_id: target.group, ids });
+		} else if (drag.kind === 'trail' && target.kind === 'recent')
 			void this.run({ op: 'unfile', trail_id: drag.id });
 		else if (drag.kind === 'group' && target.kind === 'line') {
 			const ids = dropped(

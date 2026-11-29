@@ -1,15 +1,15 @@
 <!--
 	One of the user's trail groups in the sidebar: a header that collapses it (a collapsed one shows
-	its count), its menu, then its trails, newest first. The whole section is a drop target for a
-	dragged trail; the header drags to reorder groups, with a line where it will land. Rename
-	happens in place: Enter saves, Escape cancels.
+	its count), its menu, then its trails in the user's order. A trail dropped on the header goes
+	first; dropped among the rows, it lands at the line shown. The header drags to reorder groups,
+	with a line where it will land. Rename happens in place: Enter saves, Escape cancels.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { groupName, shifted, type TrailGroup } from '#lib/trail-groups.js';
 	import GroupMenu from './GroupMenu.svelte';
 	import TrailRows from './TrailRows.svelte';
-	import type { SidebarGroups } from './sidebar-groups.svelte.js';
+	import { targetGroup, type SidebarGroups } from './sidebar-groups.svelte.js';
 
 	let {
 		group,
@@ -68,7 +68,7 @@
 	data-line={line}
 	aria-labelledby="{id}-name"
 	ondragover={(e) => board.overGroup(group.id, e)}
-	ondragleave={(e) => board.leave(e, (t) => 'id' in t && t.id === group.id)}
+	ondragleave={(e) => board.leave(e, (t) => targetGroup(t) === group.id)}
 	ondrop={(e) => board.drop(e)}
 >
 	<h2
@@ -140,6 +140,7 @@
 				{href}
 				{board}
 				{onpick}
+				group={group.id}
 			/>
 		{:else}
 			<p class="empty-note" id="{id}-rows">Drag a trail here, or use its menu.</p>
