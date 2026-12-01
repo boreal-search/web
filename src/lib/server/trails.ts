@@ -10,7 +10,6 @@ import {
 	type StepScope,
 	type TrailStep
 } from '#lib/trail.js';
-import type { SearchContext } from './access.js';
 import type { Answer, Plan } from './engine.types';
 
 type Db = SupabaseClient<Database>;
@@ -95,54 +94,6 @@ export async function loadTrail(db: Db, id: string, userId: string): Promise<Loa
 		isOwner: trail.data.user_id === userId
 	};
 }
-
-interface TrailSummary {
-	id: string;
-	title: string;
-	org_id: string | null;
-	/** The org's name; null for the Public context. */
-	org_name: string | null;
-	steps: number;
-	updated_at: string;
-	/** false: shared with the user by someone else. */
-	owned: boolean;
-}
-
-/**
- * The user's trails and those shared with them, most recently added to first: those in
- * `context` (every context when null), at most `limit` (all when null). `more`: some were left out.
- */
-export async function listTrails(
-	db: Db,
-	userId: string,
-	context: SearchContext | null,
-	limit: number | null
-): Promise<{ trails: TrailSummary[]; more: boolean }> {
-	let q = db
-		.from('trails')
-		.select('id, title, org_id, user_id, updated_at, orgs(name), trail_steps(count)')
-		.order('updated_at', { ascending: false })
-		.order('id');
-	if (context?.kind === 'org') q = q.eq('org_id', context.org.id);
-	else if (context?.kind === 'public') q = q.is('org_id', null);
-	// One past the limit says whether there are more.
-	const { data, error } = await (limit === null ? q : q.limit(limit + 1));
-	if (error) throw error;
-	const more = limit !== null && data.length > limit;
-	const trails = (more ? data.slice(0, limit) : data).map((t) => ({
-		id: t.id,
-		title: t.title,
-		org_id: t.org_id,
-		org_name: t.orgs?.name ?? null,
-		steps: t.trail_steps[0]?.count ?? 0,
-		updated_at: t.updated_at,
-		owned: t.user_id === userId
-	}));
-	return { trails, more };
-}
-
-/** Trails the sidebar lists before "View all". */
-export const TRAIL_LIMIT = 20;
 
 /** Where a stored step is: its trail and the n the database gave it. */
 export interface StoredAt {

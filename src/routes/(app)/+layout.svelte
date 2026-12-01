@@ -10,10 +10,12 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import UserMenu from '#lib/components/UserMenu.svelte';
 	import { rememberSidebar } from '#lib/components/search/layout-prefs.js';
+	import { setSidebarSections } from '#lib/trail-groups.js';
 	import Sidebar from './Sidebar.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { data, children }: LayoutProps = $props();
+	setSidebarSections(() => data.trails);
 
 	const initial = () => data.sidebarCollapsed;
 	let collapsed = $state(initial());

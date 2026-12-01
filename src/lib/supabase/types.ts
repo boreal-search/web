@@ -310,6 +310,47 @@ export interface Database {
 					}
 				];
 			};
+			trail_groups: {
+				Row: {
+					id: string;
+					user_id: string;
+					/** null: the Public context. */
+					org_id: string | null;
+					/** Stored trimmed and lowercase (unique per user and context). */
+					name: string;
+					position: number;
+					collapsed: boolean;
+					created_at: string;
+				};
+				/** `user_id` defaults to the caller; `position` is set last by a trigger. */
+				Insert: { id?: string; org_id: string | null; name: string };
+				/** Owner and context are fixed. */
+				Update: { name?: string; position?: number; collapsed?: boolean };
+				Relationships: [];
+			};
+			/** One per (user, trail): which of the user's groups the trail sits in. */
+			trail_placements: {
+				/** `position`: the order inside the group; set first on filing by a trigger. */
+				Row: { user_id: string; trail_id: string; group_id: string; position: number };
+				Insert: { user_id?: string; trail_id: string; group_id: string };
+				Update: { group_id?: string };
+				Relationships: [
+					{
+						foreignKeyName: 'trail_placements_trail_id_fkey';
+						columns: ['trail_id'];
+						isOneToOne: false;
+						referencedRelation: 'trails';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'trail_placements_group_id_fkey';
+						columns: ['group_id'];
+						isOneToOne: false;
+						referencedRelation: 'trail_groups';
+						referencedColumns: ['id'];
+					}
+				];
+			};
 			trail_shares: {
 				Row: { trail_id: string; user_id: string; created_at: string };
 				Insert: { trail_id: string; user_id: string };
@@ -437,6 +478,11 @@ export interface Database {
 			/** Platform admins and the org's admins. */
 			set_org_log_queries: { Args: { p_org_id: string; p_on: boolean }; Returns: undefined };
 			keeps_trails: { Args: { p_org_id: string | null }; Returns: boolean };
+			can_place_trail: { Args: { p_trail_id: string; p_group_id: string }; Returns: boolean };
+			/** Positions from array order, for the caller's groups in one context. Idempotent. */
+			reorder_trail_groups: { Args: { org: string | null; ids: string[] }; Returns: undefined };
+			/** Positions from array order, for the caller's trails in one of their groups. Idempotent. */
+			reorder_group_trails: { Args: { grp: string; ids: string[] }; Returns: undefined };
 			/** Owner, shares, and (to the owner only) org members it could be shared with. */
 			trail_people: {
 				Args: { p_trail_id: string };

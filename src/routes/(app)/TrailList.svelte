@@ -1,73 +1,106 @@
 <!--
-	The sidebar's trail list: the current context's trails and those shared with the user, most
-	recent first. Each reopens the trail; the one shown is marked. One line per trail: the title,
-	cut with an ellipsis (whole title, context and date on hover), and a "shared" marker on
-	trails someone else shared. "View all" lifts the TRAIL_LIMIT.
+	The sidebar's trails: the user's groups for this context, in their order, then Recent (the
+	trails not in a group, most recent first; "View all" lifts the TRAIL_LIMIT). With no groups it
+	is the plain "Trails" list. Trails drag into a group or back to Recent; group headers drag to
+	reorder. Menus do the same (the group menu here, "Move to group" in the trail's menu).
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { navigating, page } from '$app/state';
-	import { stamp } from '#lib/format.js';
-	import type { LayoutData } from './$types';
+	import type { TrailSections } from '#lib/trail-groups.js';
+	import TrailGroup from './TrailGroup.svelte';
+	import TrailRows from './TrailRows.svelte';
+	import { SidebarGroups } from './sidebar-groups.svelte.js';
 
 	let {
-		trails,
-		view,
+		sections,
 		onpick
 	}: {
-		trails: LayoutData['trails'];
-		view: LayoutData['trailView'];
+		sections: TrailSections;
 		/** A trail or "View all" chosen, before it navigates. */
 		onpick?: () => void;
 	} = $props();
 
 	const id = $props.id();
+	const board = new SidebarGroups(() => sections);
+	let recentHeading = $state<HTMLElement>();
 	const searchHref = resolve('/(app)/search');
 	/** Marked as soon as it's chosen, not once it has loaded. */
 	let at = $derived(navigating.to ?? page);
 	let currentId = $derived(
 		at.route.id === '/(app)/search' ? at.url.searchParams.get('trail') : null
 	);
+	let shown = $derived(board.shown);
+	let grouped = $derived(shown.groups.length > 0);
 	const trailHref = (trail: string) =>
-		`${searchHref}?${new URLSearchParams({ trail, ...(view.all ? { all: '1' } : {}) })}`;
+		`${searchHref}?${new URLSearchParams({ trail, ...(shown.all ? { all: '1' } : {}) })}`;
 	let allHref = $derived(
 		`${searchHref}?${new URLSearchParams({ all: '1', ...(currentId ? { trail: currentId } : {}) })}`
 	);
-
-	/** The row's tooltip: the whole title, then where and when (the row shows only the title). */
-	const hint = (t: LayoutData['trails'][number]) =>
-		`${t.title}\n${t.owned ? '' : 'Shared with you · '}${t.org_name ?? 'Public'} · ${stamp(t.updated_at)}`;
 </script>
 
-<h2 class="label" id="{id}-heading">Trails</h2>
-{#if trails.length === 0}
-	<p class="empty-note">No trails yet. Each search starts one.</p>
-{:else}
-	<ul aria-labelledby="{id}-heading">
-		{#each trails as t (t.id)}
-			<li>
-				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved, plus params -->
-				<a
-					href={trailHref(t.id)}
-					title={hint(t)}
-					aria-current={t.id === currentId ? 'page' : undefined}
-					onclick={onpick}
-				>
-					<!-- eslint-enable svelte/no-navigation-without-resolve -->
-					<span class="title">{t.title}</span>
-					{#if !t.owned}<span class="shared">shared<span class="sr-only"> with you</span></span
-						>{/if}
-				</a>
-			</li>
-		{/each}
-	</ul>
-	{#if view.more}
+{#if board.problem}
+	<p class="notice" role="status">{board.problem}</p>
+{/if}
+
+{#each shown.groups as group (group.id)}
+	<TrailGroup
+		{group}
+		{board}
+		{currentId}
+		href={trailHref}
+		{onpick}
+		ongone={() => recentHeading?.focus()}
+	/>
+{/each}
+
+<section
+	class="recent"
+	class:into={board.target?.kind === 'recent'}
+	aria-labelledby="{id}-heading"
+	ondragover={(e) => board.overRecent(e)}
+	ondragleave={(e) => board.leave(e, (t) => t.kind === 'recent')}
+	ondrop={(e) => board.drop(e)}
+>
+	<h2 class="label" id="{id}-heading" tabindex="-1" bind:this={recentHeading}>
+		{grouped ? 'Recent' : 'Trails'}
+	</h2>
+	{#if shown.recent.length > 0}
+		<TrailRows
+			labelledby="{id}-heading"
+			trails={shown.recent}
+			{currentId}
+			href={trailHref}
+			{board}
+			{onpick}
+		/>
+	{:else}
+		<p class="empty-note">
+			{grouped ? 'Every trail here is in a group.' : 'No trails yet. Each search starts one.'}
+		</p>
+	{/if}
+	{#if shown.more}
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, plus params -->
 		<a class="button quiet all" href={allHref} onclick={onpick}>View all</a>
 	{/if}
-{/if}
+</section>
 
 <style>
+	.recent {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		margin: 0 -0.5rem;
+		padding: 0 0.5rem 0.25rem;
+	}
+	.recent.into {
+		background: var(--color-surface);
+		outline: 1px dashed var(--color-edge);
+		outline-offset: -1px;
+	}
+	.recent :global(ul) {
+		margin: 0 -0.5rem;
+	}
 	.label {
 		margin: 0;
 		font: 400 0.75rem/1.4 var(--font-mono);
@@ -84,45 +117,8 @@
 		font-size: 0.875rem;
 		color: var(--color-muted);
 	}
-	ul {
-		list-style: none;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		gap: 1px;
-		margin: 0 -0.5rem;
-		padding: 0;
-	}
-	li a {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-height: 2rem;
-		padding: 0.25rem 0.5rem;
-		color: var(--color-ink);
+	.notice {
+		margin: 0;
 		font-size: 0.875rem;
-		line-height: 1.4;
-		text-decoration: none;
-	}
-	li a:hover {
-		background: var(--color-surface);
-	}
-	li a[aria-current='page'] {
-		background: var(--color-surface);
-		box-shadow: inset 2px 0 0 var(--color-ink);
-		font-weight: 600;
-	}
-	.title {
-		flex: 1;
-		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.shared {
-		flex: none;
-		font: 400 0.6875rem/1 var(--font-mono);
-		color: var(--color-muted);
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
 	}
 </style>
