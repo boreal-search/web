@@ -1,7 +1,9 @@
 # Trail groups (handover)
 
 Slack-style sidebar sections for trails. Status: **built** (branch `feat/trail-groups`; migration
-`20261128000001_trail_groups.sql` pushed to the hosted project 2026-11-28). Share levels: not built. Visual proposal with
+`20261128000001_trail_groups.sql` pushed to the hosted project 2026-11-28). Share levels: not built.
+**Internal for now** (2026-11-30): only platform admins get groups (`canGroupTrails`); everyone
+else sees the plain trail list, and `POST /trail-groups` refuses them. Visual proposal with
 sidebar mockups: https://claude.ai/artifact/4XqdF7qNLpiGMpz3agURjm (private to the founder).
 
 ## Decided

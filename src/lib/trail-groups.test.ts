@@ -23,6 +23,7 @@ const trail = (id: string, updated_at: string): SidebarTrail => ({
 });
 
 const sections = (): TrailSections => ({
+	grouping: true,
 	org_id: null,
 	groups: [
 		{ id: 'g1', name: 'Kettle Ridge', collapsed: false, trails: [trail('a', '2026-11-03')] },

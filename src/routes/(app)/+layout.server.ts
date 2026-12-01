@@ -4,7 +4,7 @@
 // re-run this; a stored step invalidates TRAILS_DEPENDENCY, so a new or added-to trail comes up.
 import { getAccess } from '#lib/server/access.js';
 import { requireUser } from '#lib/server/auth.js';
-import { listSidebar } from '#lib/server/trail-groups.js';
+import { canGroupTrails, listSidebar } from '#lib/server/trail-groups.js';
 import { TRAIL_LIMIT } from '#lib/trail-groups.js';
 import {
 	parseSidebar,
@@ -28,7 +28,8 @@ export const load: LayoutServerLoad = async ({ locals, cookies, depends, url }) 
 			user.id,
 			access.context,
 			listed,
-			all ? null : TRAIL_LIMIT
+			all ? null : TRAIL_LIMIT,
+			await canGroupTrails()
 		),
 		sidebarCollapsed: parseSidebar(cookies.get(SIDEBAR_COOKIE))
 	};

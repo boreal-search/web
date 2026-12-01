@@ -62,7 +62,7 @@
 	let sections = $derived(loaded());
 	/** Groups only take trails of their own context. */
 	let filing = $derived(
-		trail && trail.org_id === sections.org_id
+		trail && sections.grouping && trail.org_id === sections.org_id
 			? { trailId: trail.id, current: groupOf(sections, trail.id)?.id ?? null }
 			: null
 	);

@@ -5,6 +5,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '#lib/supabase/types.js';
 import type { GroupOp, SidebarTrail, TrailSections } from '#lib/trail-groups.js';
 import type { SearchContext } from './access.js';
+import { isPlatformAdmin } from './auth.js';
+
+/** Trail groups are internal for now: platform admins only. Everyone else sees the plain list. */
+export const canGroupTrails = isPlatformAdmin;
 
 type Db = SupabaseClient<Database>;
 
@@ -33,14 +37,16 @@ const contextOrg = (c: SearchContext) => (c.kind === 'org' ? c.org.id : null);
 /**
  * The sidebar for `context`: its groups (each trail reached through RLS on trails, so a stale
  * placement never shows a title) and Recent, the unplaced trails readable to the user, in
- * `listed` (every context when null), at most `limit` (all when null).
+ * `listed` (every context when null), at most `limit` (all when null). Without `grouping`, no
+ * groups and every trail in Recent: the plain list.
  */
 export async function listSidebar(
 	db: Db,
 	userId: string,
 	context: SearchContext,
 	listed: SearchContext | null,
-	limit: number | null
+	limit: number | null,
+	grouping: boolean
 ): Promise<TrailSections> {
 	const org = contextOrg(context);
 	let groups = db
@@ -52,24 +58,26 @@ export async function listSidebar(
 	// trail_placements here are the user's own (RLS): an anti-join leaves the unplaced. A
 	// placement's group is always in its trail's context, so only trails of this context can be
 	// in a group shown here; with every context listed, other contexts' trails stay in Recent.
-	let recent = db
-		.from('trails')
-		.select(`${TRAIL_COLUMNS}, trail_placements(trail_id)`)
-		.or(
+	let recent = db.from('trails').select(`${TRAIL_COLUMNS}, trail_placements(trail_id)`);
+	if (grouping)
+		recent = recent.or(
 			org
 				? `trail_placements.is.null,org_id.is.null,org_id.neq.${org}`
 				: 'trail_placements.is.null,org_id.not.is.null'
-		)
-		.order('updated_at', { ascending: false })
-		.order('id');
+		);
+	recent = recent.order('updated_at', { ascending: false }).order('id');
 	if (listed?.kind === 'org') recent = recent.eq('org_id', listed.org.id);
 	else if (listed?.kind === 'public') recent = recent.is('org_id', null);
 	// One past the limit says whether there are more.
-	const [g, r] = await Promise.all([groups, limit === null ? recent : recent.limit(limit + 1)]);
+	const [g, r] = await Promise.all([
+		grouping ? groups : { data: [], error: null },
+		limit === null ? recent : recent.limit(limit + 1)
+	]);
 	if (g.error) throw g.error;
 	if (r.error) throw r.error;
 	const more = limit !== null && r.data.length > limit;
 	return {
+		grouping,
 		org_id: org,
 		groups: g.data.map((group) => ({
 			id: group.id,

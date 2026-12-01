@@ -30,6 +30,8 @@ export interface TrailGroup {
 }
 
 export interface TrailSections {
+	/** The user may group trails (internal for now). Without it: no groups, no drag, no menus. */
+	grouping: boolean;
 	/** The context the groups belong to (null = Public): only its trails can be filed. */
 	org_id: string | null;
 	groups: TrailGroup[];

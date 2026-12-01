@@ -30,6 +30,8 @@
 		group?: string;
 	} = $props();
 
+	/** Without grouping, rows are plain links (and drag as links do). */
+	let grouping = $derived(board.shown.grouping);
 	let target = $derived(board.target);
 	const line = (trailId: string) =>
 		target?.kind === 'row' && target.group === group && target.id === trailId
@@ -55,9 +57,11 @@
 				title={hint(t)}
 				aria-current={t.id === currentId ? 'page' : undefined}
 				class={{ dragging: board.drag?.kind === 'trail' && board.drag.id === t.id }}
-				draggable="true"
-				ondragstart={(e) => board.start({ kind: 'trail', id: t.id, org_id: t.org_id }, e, t.title)}
-				ondragend={() => board.end()}
+				draggable={grouping ? 'true' : undefined}
+				ondragstart={grouping
+					? (e) => board.start({ kind: 'trail', id: t.id, org_id: t.org_id }, e, t.title)
+					: undefined}
+				ondragend={grouping ? () => board.end() : undefined}
 				onclick={onpick}
 			>
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->
